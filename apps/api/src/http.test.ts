@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
-import { DateTime, Effect, Layer, Logger, References, Schema } from "effect";
+import {
+  DateTime,
+  Effect,
+  Layer,
+  Logger,
+  References,
+  Schema,
+  Tracer,
+} from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -37,6 +45,9 @@ import {
 /** Every log line the server writes, Debug included, as JSON. */
 const logLines: string[] = [];
 
+/** Every span the server starts, as OTLP would export it. */
+const spans: Tracer.NativeSpan[] = [];
+
 const TestLayer = HttpAppLayer.pipe(
   Layer.provide([
     RateLimitsOff,
@@ -52,6 +63,16 @@ const TestLayer = HttpAppLayer.pipe(
       }),
     ]),
     Layer.succeed(References.MinimumLogLevel, "All"),
+    Layer.succeed(
+      Tracer.Tracer,
+      Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          spans.push(span);
+          return span;
+        },
+      }),
+    ),
   ]),
   Layer.provideMerge(NodeHttpServer.layerTest),
 );
@@ -407,7 +428,7 @@ layer(TestLayer, { excludeTestServices: true })("HTTP API", (it) => {
     }),
   );
 
-  it.effect("never logs an account id", () =>
+  it.effect("never logs or traces an account id", () =>
     Effect.gen(function* () {
       const accountId = randomUUID();
       yield* putPreset(
@@ -442,6 +463,17 @@ layer(TestLayer, { excludeTestServices: true })("HTTP API", (it) => {
       );
       for (const line of logLines) {
         assert.notInclude(line, accountId);
+      }
+      const serverSpans = spans.filter((span) => span.kind === "server");
+      assert.isTrue(
+        serverSpans.some(
+          (span) =>
+            span.attributes.get("url.path") ===
+            "/streaming/account/REDACTED/unknown-route",
+        ),
+      );
+      for (const span of serverSpans) {
+        assert.notInclude(JSON.stringify([...span.attributes]), accountId);
       }
     }),
   );
