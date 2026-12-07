@@ -6,6 +6,9 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {},
+  "devDependencies": {
+    "supports-color": "8.1.1"
+  },
   "peerDependencies": {
     "expo": "*"
   }
