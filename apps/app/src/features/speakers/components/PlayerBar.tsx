@@ -25,6 +25,8 @@ export function PlayerBar({
   return (
     <View style={$bar}>
       <MenuView
+        // The app is always dark; the menu would follow the phone's theme.
+        colorScheme="dark"
         actions={SWITCHABLE_SOURCES.map((source) => ({
           id: source.id,
           title: source.title,
