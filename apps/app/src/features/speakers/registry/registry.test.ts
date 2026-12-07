@@ -1,8 +1,8 @@
-import type {
-  Preset,
+import {
+  type Preset,
   Speaker,
-  SpeakerGroup,
-  SpeakerState,
+  type SpeakerGroup,
+  type SpeakerState,
 } from "bose-api-speaker-client";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -133,7 +133,7 @@ function world({ stored = [] }: { stored?: KnownSpeaker[] } = {}) {
         return {
           host,
           port,
-          client: {} as Speaker,
+          client: new Speaker({ ip: host, port, deviceID }),
           open: async () => Promise.resolve(state(speaker!)),
           isConnected: () => true,
           refresh: async () => Promise.resolve(),
