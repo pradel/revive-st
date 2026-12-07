@@ -88,6 +88,23 @@ function insertBefore(
   return contents.replace(anchor, `${code}${anchor}`);
 }
 
+const ASCII_WORD = "[A-Za-z0-9_]";
+
+/**
+ * A JavaScript pattern's source for ICU (iOS) and Java (Android), which treat
+ * any Unicode letter or digit as a word character or digit. JavaScript's `\b`
+ * and `\d` (without the `u` flag) only see ASCII, so they're spelled out, with
+ * case folding off: an id next to non-Latin text is redacted there too.
+ */
+function nativePattern(pattern: RegExp): string {
+  return pattern.source
+    .replaceAll(
+      String.raw`\b`,
+      `(?-i:(?<!${ASCII_WORD})(?=${ASCII_WORD})|(?<=${ASCII_WORD})(?!${ASCII_WORD}))`,
+    )
+    .replaceAll(String.raw`\d`, "(?-i:[0-9])");
+}
+
 /**
  * Native crash reports, captured by the PostHog iOS and Android SDKs, never
  * reach the JavaScript `before_send`. This adds a native `beforeSend` hook,
@@ -98,11 +115,11 @@ function insertBefore(
 const withNativeCrashReportScrub: ConfigPlugin = (config) => {
   const swiftRedactions = REDACTIONS.map(
     ([pattern, replacement]) =>
-      `    (#"${pattern.source}"#, ${pattern.ignoreCase ? "[.caseInsensitive]" : "[]"}, "${replacement}"),`,
+      `    (#"${nativePattern(pattern)}"#, ${pattern.ignoreCase ? "[.caseInsensitive]" : "[]"}, "${replacement}"),`,
   ).join("\n");
   const kotlinRedactions = REDACTIONS.map(
     ([pattern, replacement]) =>
-      `  Regex("""${pattern.source}"""${pattern.ignoreCase ? ", RegexOption.IGNORE_CASE" : ""}) to "${replacement}",`,
+      `  Regex("""${nativePattern(pattern)}"""${pattern.ignoreCase ? ", RegexOption.IGNORE_CASE" : ""}) to "${replacement}",`,
   ).join("\n");
 
   const withScrubbedIos = withAppDelegate(config, (mod) => {
