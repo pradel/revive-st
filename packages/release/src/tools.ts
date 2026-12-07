@@ -19,7 +19,7 @@ import {
   type Scope,
 } from "effect";
 
-import { CommandFailed, Shell } from "./process.ts";
+import { CommandFailed, Shell, succeeded } from "./process.ts";
 
 export const REPO_ROOT = join(import.meta.dirname, "../../..");
 const APP_DIR = join(REPO_ROOT, "apps/app");
@@ -163,7 +163,7 @@ export class GitHub extends Context.Service<
             cwd: REPO_ROOT,
             captureStderr: true,
           });
-          if (result.exitCode === 0) {
+          if (succeeded(result.exitStatus)) {
             return Option.some(yield* decodeJson(GitHubRelease, result.stdout));
           }
           if (result.stderr.includes("release not found")) {
@@ -171,7 +171,7 @@ export class GitHub extends Context.Service<
           }
           return yield* new CommandFailed({
             command: ["gh", ...args].join(" "),
-            exitCode: result.exitCode,
+            exitStatus: result.exitStatus,
             stderr: result.stderr,
           });
         }),

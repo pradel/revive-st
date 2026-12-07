@@ -1,8 +1,10 @@
+import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import { TestClock } from "effect/testing";
+import { TestClock, TestConsole } from "effect/testing";
 import { vi } from "vite-plus/test";
 
+import { CommandFailed, Shell } from "./process.ts";
 import {
   APP_SIGNING_CERT_SHA256,
   BuildUnusable,
@@ -147,6 +149,8 @@ describe("releaseApk", () => {
           `upload /tmp/revive-st-${VERSION}.apk to ${TAG}`,
           "checkout main",
         ]);
+        const logs = yield* TestConsole.logLines;
+        assert.strictEqual(logs.at(-1), "🎉 Done: https://github.com/release");
       }),
   );
 
@@ -163,6 +167,10 @@ describe("releaseApk", () => {
       assert.isFalse(events.includes("eas build apk"));
       assert.include(events, "download https://expo.dev/kept.apk");
       assert.include(events, `upload /tmp/revive-st-${VERSION}.apk to ${TAG}`);
+      assert.include(
+        yield* TestConsole.logLines,
+        "♻️  Reusing finished EAS build kept.",
+      );
     }),
   );
 
@@ -180,6 +188,10 @@ describe("releaseApk", () => {
         `checkout ${TAG}`,
         "checkout main",
       ]);
+      assert.strictEqual(
+        (yield* TestConsole.logLines).at(-1),
+        `✅ ${TAG} already has revive-st-${VERSION}.apk: https://github.com/release`,
+      );
     }),
   );
 
@@ -384,6 +396,10 @@ describe("releaseStore", () => {
         "store build ios and submit",
         "checkout main",
       ]);
+      assert.strictEqual(
+        (yield* TestConsole.logLines).at(-1),
+        "🎉 Build finished.",
+      );
     }),
   );
 
@@ -414,6 +430,31 @@ describe("releaseStore", () => {
       assert.isFalse(events.some((event) => event.startsWith("store build")));
       assert.strictEqual(events.at(-1), "checkout main");
     }),
+  );
+});
+
+describe("Shell", () => {
+  it.effect("tells a command killed by a signal from one that failed", () =>
+    Effect.gen(function* () {
+      const shell = yield* Shell;
+      const run = (script: string) =>
+        Effect.flip(shell.output("sh", ["-c", script], { cwd: "." }));
+      // SIGTERM: a process started in the background, as by a task runner,
+      // ignores SIGINT.
+      const killed = yield* run("kill -TERM $$");
+      assert.instanceOf(killed, CommandFailed);
+      assert.strictEqual(
+        killed.message,
+        "`sh -c kill -TERM $$` was killed by SIGTERM",
+      );
+      const failed = yield* run("exit 3");
+      assert.strictEqual(
+        failed.message,
+        "`sh -c exit 3` failed with exit code 3",
+      );
+    }).pipe(
+      Effect.provide(Shell.layer.pipe(Layer.provide(NodeServices.layer))),
+    ),
   );
 });
 
