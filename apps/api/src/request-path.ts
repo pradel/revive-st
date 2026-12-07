@@ -23,9 +23,6 @@ export const routedPathOf = (url: string) => {
     : collapsed;
 };
 
-/** The `/account/:accountId` segment of Marge and app paths. */
-export const ACCOUNT_SEGMENT = /(\/account\/)([^/]+)/;
-
 /** `segment` percent-decoded, or as it is when it is malformed. */
 const decodePathSegment = (segment: string) => {
   try {
@@ -42,4 +39,27 @@ const decodePathSegment = (segment: string) => {
 export const accountIdOf = (url: string) => {
   const segment = /\/account\/([^/]+)/i.exec(routedPathOf(url))?.[1];
   return segment === undefined ? undefined : decodePathSegment(segment);
+};
+
+/**
+ * `text` with the account id in each path or URL it holds replaced by
+ * `replacement`: the segment after an `account` one, spelled in any case or
+ * percent-encoded and after empty segments, as the router matches it.
+ */
+export const redactAccountIds = (text: string, replacement: string) => {
+  const segments = text.split("/");
+  // Read before replacing: in `/account/account/x`, both may be ids.
+  const markers = segments.map(
+    (segment) => decodePathSegment(segment).toLowerCase() === "account",
+  );
+  for (let index = 0; index < segments.length - 1; index++) {
+    if (markers[index]) {
+      let target = index + 1;
+      while (target < segments.length - 1 && segments[target] === "") {
+        target++;
+      }
+      segments[target] = segments[target].replace(/^[^?#;]*/, replacement);
+    }
+  }
+  return segments.join("/");
 };

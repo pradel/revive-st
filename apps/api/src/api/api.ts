@@ -78,8 +78,10 @@ export class ReviveApi extends HttpApi.make("revive-st")
   .add(InternalApi)
   .add(UpdatesApi)
   .add(StatsApi)
-  // The account id is the only secret guarding a household's presets: server
-  // spans record the path with `REDACTED` in its place.
+  // The account id is the only secret guarding a household's presets: the
+  // error of a request failing on a route, which its server span records,
+  // names the path with `REDACTED` in its place. `http.ts` redacts it in span
+  // attributes, on every path.
   .annotate(HttpApi.RedactedNames, { params: ["accountId"] })
   .annotateMerge(
     OpenApi.annotations({

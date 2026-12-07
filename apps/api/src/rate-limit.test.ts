@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Logger, References } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  Layer,
+  Logger,
+  References,
+  Tracer,
+} from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -28,6 +35,9 @@ import {
 /** Every log line the server writes, Debug included, as JSON. */
 const logLines: string[] = [];
 
+/** Every span the server starts, as OTLP would export it. */
+const spans: Tracer.NativeSpan[] = [];
+
 // Built for each test, so each starts with full buckets.
 const TestLayer = HttpAppLayer.pipe(
   Layer.provide(
@@ -52,6 +62,16 @@ const TestLayer = HttpAppLayer.pipe(
       }),
     ]),
     Layer.succeed(References.MinimumLogLevel, "All"),
+    Layer.succeed(
+      Tracer.Tracer,
+      Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          spans.push(span);
+          return span;
+        },
+      }),
+    ),
   ]),
   Layer.provideMerge(NodeHttpServer.layerTest),
 );
@@ -214,6 +234,11 @@ describe("rate limits", () => {
           yield* get(`/streaming/account/${randomUUID()}/full`),
           "180",
         );
+        // Refused too where no route serves the path.
+        yield* assertTooManyRequests(
+          yield* get(`/elsewhere/account/${randomUUID()}`),
+          "180",
+        );
         // Answering would tell a paired account from an unpaired one.
         yield* assertTooManyRequests(
           yield* get(`/streaming/account/${household}/full`),
@@ -235,5 +260,67 @@ describe("rate limits", () => {
           "180",
         );
       }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("trace refusals without the account id", () =>
+    Effect.gen(function* () {
+      const firstSpan = spans.length;
+      const household = randomUUID();
+      const device = speaker("traced");
+      // Refused by the writes bucket, on an endpoint. The first write pairs
+      // the household, so the others don't spend account misses.
+      assert.strictEqual(
+        (yield* syncPresets(device, [], household)).status,
+        200,
+      );
+      yield* statuses(59, () => syncPresets(device, [], household));
+      yield* assertTooManyRequests(
+        yield* syncPresets(device, [], household),
+        "1",
+      );
+      // Refused by the misses bucket, on a path no endpoint serves.
+      const strangers = Array.from({ length: 20 }, () => randomUUID());
+      yield* Effect.forEach(strangers.slice(0, 19), (accountId) =>
+        get(`/streaming/account/${accountId}/unknown-route`),
+      );
+      yield* assertTooManyRequests(
+        yield* get(`/streaming/account/${strangers[19]}/unknown-route`),
+        "180",
+      );
+      // Under another prefix, or spelled as the router matches it.
+      const elsewhere = randomUUID();
+      yield* assertTooManyRequests(
+        yield* get(`/elsewhere/account/${elsewhere}`),
+        "180",
+      );
+      const spelled = randomUUID();
+      yield* assertTooManyRequests(
+        yield* get(`/STREAMING//%61ccount//${spelled}/full`),
+        "180",
+      );
+
+      const refused = spans
+        .slice(firstSpan)
+        .filter(
+          (span) =>
+            span.kind === "server" &&
+            span.attributes.get("http.response.status_code") === 429,
+        );
+      assert.deepStrictEqual(
+        refused.map((span) => span.attributes.get("url.path")),
+        [
+          `/api/internal/account/REDACTED/device/${device}/presets`,
+          "/streaming/account/REDACTED/unknown-route",
+          "/elsewhere/account/REDACTED",
+          "/STREAMING//%61ccount//REDACTED/full",
+        ],
+      );
+      for (const span of spans.slice(firstSpan)) {
+        const attributes = JSON.stringify([...span.attributes]);
+        for (const accountId of [household, ...strangers, elsewhere, spelled]) {
+          assert.notInclude(attributes, accountId);
+        }
+      }
+    }).pipe(Effect.provide(TestLayer)),
   );
 });
