@@ -7,7 +7,10 @@ import { color, space } from "@/ui/tokens";
 
 import { isSelected, type FilterChipsProps } from "./FilterChips.types";
 
-/** Material 3 filter chips in the app's colors, scrolling horizontally. */
+/**
+ * Material 3 filter chips in the app's colors, scrolling horizontally. The
+ * selected chip is white, like `Chip` on iOS.
+ */
 export function FilterChips<Value extends string>({
   options,
   value,
@@ -38,13 +41,13 @@ export function FilterChips<Value extends string>({
               colors={{
                 containerColor: color.surface1,
                 labelColor: color.textPrimary,
-                selectedContainerColor: color.accent,
-                selectedLabelColor: color.onAccent,
-                selectedLeadingIconColor: color.onAccent,
+                selectedContainerColor: color.textPrimary,
+                selectedLabelColor: color.bg,
+                selectedLeadingIconColor: color.bg,
               }}
               border={{
                 width: 1,
-                color: selected ? color.accent : color.surface3,
+                color: selected ? color.textPrimary : color.surface3,
               }}
             >
               <FilterChip.Label>

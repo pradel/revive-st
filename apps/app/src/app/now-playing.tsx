@@ -175,7 +175,7 @@ export default function NowPlayingModal() {
           <IconButton
             icon={speaker.muteEnabled ? icons.volumeMuted : icons.volume}
             accessibilityLabel={speaker.muteEnabled ? "Unmute" : "Mute"}
-            tint={speaker.muteEnabled ? "accent" : "textSecondary"}
+            tint={speaker.muteEnabled ? "textPrimary" : "textSecondary"}
             iconSize={18}
             onPress={() => {
               sendKey("MUTE");
