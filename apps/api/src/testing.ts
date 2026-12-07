@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -25,7 +25,7 @@ import { StationNotFound, TuneIn, TuneInUnavailable } from "./tunein/tunein.ts";
  */
 export const RateLimitsOff = Layer.succeed(
   RateLimits,
-  RateLimits.of({ check: () => Effect.succeed(Option.none()) }),
+  RateLimits.of({ limit: (httpApp) => httpApp }),
 );
 
 /** TuneIn as the tests need it: `s1` plays, `s404` is gone, `s503` fails. */

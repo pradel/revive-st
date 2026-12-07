@@ -143,6 +143,33 @@ describe("rate limits", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("report the bucket with the fewest tokens left", () =>
+    Effect.gen(function* () {
+      const quota = (response: HttpClientResponse.HttpClientResponse) => [
+        response.status,
+        response.headers["ratelimit-limit"],
+        response.headers["ratelimit-remaining"],
+        response.headers["ratelimit-reset"],
+        response.headers["retry-after"],
+      ];
+      const lookups = yield* Effect.forEach(Array.from({ length: 61 }), () =>
+        get(TUNEIN_STATION),
+      );
+      const misses = yield* Effect.forEach(Array.from({ length: 21 }), () =>
+        get(`/streaming/account/${randomUUID()}/full`),
+      );
+      assert.deepStrictEqual(
+        [lookups[0], lookups[60], misses[0], misses[20]].map(quota),
+        [
+          [200, "60", "59", "1", undefined],
+          [429, "60", "0", "1", "1"],
+          [200, "600", "538", "7", undefined],
+          [429, "20", "0", "180", "180"],
+        ],
+      );
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect(
     "allow each client 60 writes a minute, and don't log refusals",
     () =>
