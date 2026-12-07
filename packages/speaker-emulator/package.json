@@ -11,13 +11,13 @@
     "test:watch": "vp test watch"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.2",
+    "@effect/platform-node": "4.2.1",
     "better-result": "3.0.1",
     "bose-api-speaker-client": "workspace:*",
-    "effect": "4.1.2"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "vite-plus": "catalog:"
   }
 }
