@@ -41,6 +41,46 @@ const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
  */
 const DocsLayer = HttpApiScalar.layerCdn(ReviveApi, { path: DOCS_PATH });
 
+/**
+ * Requests on an account path no endpoint serves, such as a speaker call this
+ * server lacks, answered as the router answers them (`404`, logged as "No
+ * route for request"), but with the account id redacted in their span as on
+ * the API's own routes. Not for HEAD: the router answers it from the GET
+ * route.
+ */
+const UnroutedAccountPathsLayer = Layer.effectDiscard(
+  Effect.flatMap(HttpRouter.HttpRouter, (router) =>
+    Effect.forEach(
+      [
+        "/streaming/account/:accountId",
+        "/streaming/account/:accountId/*",
+        // `/streaming/software/update/account/:accountId` itself is an endpoint.
+        "/streaming/software/update/account/:accountId/*",
+        "/api/internal/account/:accountId",
+        "/api/internal/account/:accountId/*",
+      ] as const,
+      (path) =>
+        Effect.forEach(
+          ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const,
+          (method) =>
+            router.add(
+              method,
+              path,
+              (request) =>
+                Effect.fail(
+                  new HttpServerError.HttpServerError({
+                    reason: new HttpServerError.RouteNotFound({ request }),
+                  }),
+                ),
+              { redactedParams: ["accountId"] },
+            ),
+          { discard: true },
+        ),
+      { discard: true },
+    ),
+  ),
+);
+
 /** Icons referenced by the BMX registry. */
 const MediaLayer = HttpStaticServer.layer({
   root: fileURLToPath(new URL("../public/media", import.meta.url)),
@@ -246,7 +286,13 @@ const MAX_BODY_SIZE = ByteSize.kibibytes(32);
  * `TuneIn`, `RadioBrowser`, `RateLimits` and the platform services of the server layer.
  */
 export const HttpAppLayer = HttpRouter.serve(
-  Layer.mergeAll(ApiLayer, DocsLayer, MediaLayer, NotModifiedLayer),
+  Layer.mergeAll(
+    ApiLayer,
+    DocsLayer,
+    MediaLayer,
+    NotModifiedLayer,
+    UnroutedAccountPathsLayer,
+  ),
   {
     // Speakers register devices both with and without a trailing slash.
     routerConfig: { ignoreTrailingSlash: true },
