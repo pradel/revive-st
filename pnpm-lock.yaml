@@ -204,6 +204,9 @@ importers:
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
+      oxfmt:
+        specifier: 0.81.0
+        version: 0.81.0(vite-plus@1.9.0(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1))
       vite-plus:
         specifier: 'catalog:'
         version: 1.9.0(@types/node@26.6.11)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
@@ -349,9 +352,6 @@ importers:
       expo-system-ui:
         specifier: ~58.0.7
         version: 58.0.7(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.18)(expo-router@58.0.34)(expo@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
-      expo-web-browser:
-        specifier: ~58.1.0
-        version: 58.1.0(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.18)(expo-router@58.0.34)(expo@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       posthog-react-native:
         specifier: 5.0.2
         version: 5.0.2(a0efd927408901d0942e229abad2b3b7)
@@ -395,12 +395,12 @@ importers:
       expo-bose-wifi:
         injected: true
     devDependencies:
-      '@posthog/cli':
-        specifier: 0.20.2
-        version: 0.20.2
       '@types/react':
         specifier: ~19.3.3
         version: 19.3.3
+      hog:
+        specifier: 1.1.1
+        version: 1.1.1
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -2357,13 +2357,52 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@posthog/cli@0.20.2':
-    resolution: {integrity: sha512-cBWCiuCvR18Y6Y9v81o5NgeNylDXr32qBeQYmEl/DvxDxVelbuquY+YHGdVwWUKzwqBm9jZdzYHIVZwdvDXm1w==}
-    engines: {node: '>=14.14', npm: '>=6'}
-    hasBin: true
-
   '@posthog/core@1.71.5':
     resolution: {integrity: sha512-Pb4naVWUO6EwdlB1PkBp0sQxQVCTFPCYD1uHIktlIOWbsiwxz85KyHjrGMaj80evf6H4dC7IJXXMQMXi0jInSQ==}
+
+  '@posthog/hog-darwin-arm64@1.1.1':
+    resolution: {integrity: sha512-IRUdxUQkNvz4/QtrDhQ4VTARPL+87UTuWfakVpNGua0s+aaPOlrckMVl+V8FPuiDl7b5fZOgF5rQTVWih7r3Vw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@posthog/hog-darwin-x64@1.1.1':
+    resolution: {integrity: sha512-OL3Mvm8esocj4/CcwPMqfe9kIKwo8LLLLAjA0qMQ5MuVPz7sPvC5aB2eWbp+c8v5q90kHWd8VGKtGXXUHNHEyA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@posthog/hog-linux-arm64-musl@1.1.1':
+    resolution: {integrity: sha512-0vYA3oAaNm6geUHyTGRBGNapz/W2irXs5m9CKfTn8StH0fusgYXhKvAe4olhVPEqbndad55TcTcx04MVvfigOw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@posthog/hog-linux-arm64@1.1.1':
+    resolution: {integrity: sha512-yxOjzszm4dyI7ZRwFeA+Kq6TzQOhL1zUwiJ0KUiFtRUpZWB5HmOfj3VfKg8vB2BuIXSR+nZBvoJRFu0SzvZjvw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@posthog/hog-linux-x64-musl@1.1.1':
+    resolution: {integrity: sha512-dLN/lNyYDIqkp9tW6k+brqTl5e9+3oUiufkBcoMOLSr1aWv0hNXjKP/W6VLtiTfo9kUr7UKFBDnZZTr1TGQ0/g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@posthog/hog-linux-x64@1.1.1':
+    resolution: {integrity: sha512-/XTZRCNdwJT4SFnK4n+7GPtJZbDjPuSduB75dypt+0Lu8IYTztag2qgCX6f/NLqv6BITtEBO+8l2JWL96twxNQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@posthog/hog-windows-arm64@1.1.1':
+    resolution: {integrity: sha512-joichaxLmtWhh8Pt2Q9j6Wk0bjMLQpcOgjo5XsSj/TEOSwdPOsdalP3N1IDk1wezSxje+5dBxA6dbWe3s+4c+A==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@posthog/hog-windows-x64@1.1.1':
+    resolution: {integrity: sha512-hvaWy/0KiUFyot8ABXvyrIy/YOuyNYJtrw5CfLBsn/G3GItoO6MM5m7h/uZ/25KBqON87mTzuOevs161MUktLw==}
+    cpu: [x64]
+    os: [win32]
 
   '@posthog/react-native-plugin@3.0.0':
     resolution: {integrity: sha512-narNXOTnxmWbcG0BQEQ7mcA7FOsrAPCk+Q/RDo96LIIZ9whtfPdMOXPEk5mJ4OCyGokqS8zMowMVRGy4+T7e9g==}
@@ -4554,12 +4593,6 @@ packages:
     peerDependencies:
       expo: '*'
 
-  expo-web-browser@58.1.0:
-    resolution: {integrity: sha512-WNMMTyrXkKQt6Id7u4GnwrWO8UFw/cVl7oSUUwyo1X14lKdc7uE+1poW9VCuXzOog7QOjmQytBclWdeDW75K1A==}
-    peerDependencies:
-      expo: '*'
-      react-native: '*'
-
   expo@58.1.1:
     resolution: {integrity: sha512-gl+ApNzGFJz5GFBAGy8W2heEKx+aAq6REj8PwoRWtn4DRiT5JLHLi/MwJw6lVlw+OPKBmwKXhlI7SDSuEqQdRA==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
@@ -4903,6 +4936,11 @@ packages:
 
   hermes-parser@0.36.1:
     resolution: {integrity: sha512-GApNk4zLHi2UWoWZZkx7LNCOSzLSc5lB55pZ/PhK7ycFeg7u5LcF88p/WbpIi1XUDtE0MpHE3uRR3u3KB7TjSQ==}
+
+  hog@1.1.1:
+    resolution: {integrity: sha512-kflL/08w8nKkBwX1YklxWbdNyZ93vtNarSYEr3WLhcXznY1nZP3xpzmjvOJz+sut4+mTtPphdf9JrH5rjKWX6Q==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   hosted-git-info@7.0.2:
     resolution: {integrity: sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w==}
@@ -8719,13 +8757,33 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@posthog/cli@0.20.2':
-    dependencies:
-      detect-libc: 2.1.2
-
   '@posthog/core@1.71.5':
     dependencies:
       '@posthog/types': 1.428.1
+
+  '@posthog/hog-darwin-arm64@1.1.1':
+    optional: true
+
+  '@posthog/hog-darwin-x64@1.1.1':
+    optional: true
+
+  '@posthog/hog-linux-arm64-musl@1.1.1':
+    optional: true
+
+  '@posthog/hog-linux-arm64@1.1.1':
+    optional: true
+
+  '@posthog/hog-linux-x64-musl@1.1.1':
+    optional: true
+
+  '@posthog/hog-linux-x64@1.1.1':
+    optional: true
+
+  '@posthog/hog-windows-arm64@1.1.1':
+    optional: true
+
+  '@posthog/hog-windows-x64@1.1.1':
+    optional: true
 
   '@posthog/react-native-plugin@3.0.0(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
@@ -11181,19 +11239,6 @@ snapshots:
       - react-native
       - react-native-worklets
 
-  expo-web-browser@58.1.0(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.18)(expo-router@58.0.34)(expo@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
-    dependencies:
-      expo: 58.1.1(@babel/core@7.29.17(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.18)(expo-router@58.0.34)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
-      react-native: 0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
-    transitivePeerDependencies:
-      - '@expo/dom-webview'
-      - '@expo/log-box'
-      - '@expo/metro-runtime'
-      - expo-router
-      - react
-      - react-dom
-      - react-native-worklets
-
   expo@58.1.1(@babel/core@7.29.17(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.18)(expo-router@58.0.34)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2):
     dependencies:
       '@babel/runtime': 7.29.17
@@ -11613,6 +11658,17 @@ snapshots:
   hermes-parser@0.36.1:
     dependencies:
       hermes-estree: 0.36.1
+
+  hog@1.1.1:
+    optionalDependencies:
+      '@posthog/hog-darwin-arm64': 1.1.1
+      '@posthog/hog-darwin-x64': 1.1.1
+      '@posthog/hog-linux-arm64': 1.1.1
+      '@posthog/hog-linux-arm64-musl': 1.1.1
+      '@posthog/hog-linux-x64': 1.1.1
+      '@posthog/hog-linux-x64-musl': 1.1.1
+      '@posthog/hog-windows-arm64': 1.1.1
+      '@posthog/hog-windows-x64': 1.1.1
 
   hosted-git-info@7.0.2:
     dependencies:

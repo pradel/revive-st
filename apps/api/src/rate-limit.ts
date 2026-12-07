@@ -1,5 +1,9 @@
 import { Context, Duration, Effect, Layer, Option, Schema } from "effect";
-import type { HttpServerRequest } from "effect/http";
+import {
+  HttpMiddleware,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import { RateLimiter } from "effect/persistence";
 
 import { RADIO_BROWSER_BASE_PATH, TUNEIN_BASE_PATH } from "./api/bmx.ts";
@@ -47,6 +51,23 @@ const WRITE_METHODS = ["POST", "PUT", "DELETE"];
 
 const isAccountId = Schema.is(AccountId);
 
+/** The `429` answering a request over `bucket`, after `retryAfter`. */
+const tooManyRequests = (bucket: Bucket, retryAfter: Duration.Duration) => {
+  const seconds = String(
+    Math.max(1, Math.ceil(Duration.toMillis(retryAfter) / 1000)),
+  );
+  return HttpServerResponse.empty({
+    status: 429,
+    headers: {
+      "retry-after": seconds,
+      // As `HttpMiddleware.rateLimit` reports its buckets'.
+      "ratelimit-limit": String(bucket.limit),
+      "ratelimit-remaining": "0",
+      "ratelimit-reset": seconds,
+    },
+  });
+};
+
 /**
  * Per-client request limits, counted in memory: they restart with the server,
  * which is fine for limits against abuse.
@@ -55,12 +76,22 @@ export class RateLimits extends Context.Service<
   RateLimits,
   {
     /**
-     * How long the request's client must wait, when the request is over one
-     * of its limits. Every bucket the request falls in spends a token.
+     * Answers a request over one of its client's limits with a bare `429`,
+     * `Retry-After` and `RateLimit-*` headers, before running `httpApp`.
+     * Every bucket the request falls in spends a token, in order, and every
+     * response reports the bucket with the fewest left.
      */
-    readonly check: (
-      request: HttpServerRequest.HttpServerRequest,
-    ) => Effect.Effect<Option.Option<Duration.Duration>>;
+    readonly limit: <Failure, Requirements>(
+      httpApp: Effect.Effect<
+        HttpServerResponse.HttpServerResponse,
+        Failure,
+        Requirements
+      >,
+    ) => Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      Failure,
+      Requirements | HttpServerRequest.HttpServerRequest
+    >;
   }
 >()("@revive-st/api/RateLimits") {
   static readonly layer = Layer.effect(
@@ -80,6 +111,16 @@ export class RateLimits extends Context.Service<
           () => "unknown",
         );
       };
+
+      /** Spends a token from the client's `bucket`, or answers `429`. */
+      const byClient = (bucket: Bucket) =>
+        HttpMiddleware.rateLimit({
+          limiter,
+          algorithm: "token-bucket",
+          limit: bucket.limit,
+          window: bucket.window,
+          key: (request) => `${bucket.name}:${clientOf(request)}`,
+        });
 
       /** Spends `tokens` from the client's `bucket`, failing when it has fewer. */
       const take = (bucket: Bucket, client: string, tokens: number) =>
@@ -121,36 +162,19 @@ export class RateLimits extends Context.Service<
           Effect.orDie,
         );
 
-      /** Spends a token from every bucket the request falls in, in order. */
-      const check = Effect.fn("RateLimits.check")(function* (
+      /**
+       * How long the client must wait when the request names an account no
+       * speaker is paired with, and it is out of misses.
+       */
+      const checkAccount = Effect.fn("RateLimits.checkAccount")(function* (
         request: HttpServerRequest.HttpServerRequest,
       ) {
-        const path = pathOf(request.url);
-        if (request.method === "GET" && path === "/") {
-          return Option.none<Duration.Duration>();
-        }
-        const client = clientOf(request);
-        const buckets = [ALL];
-        // Matched as the router matches routes, so another spelling of a
-        // station path can't skip its bucket.
-        const routedPath = routedPathOf(request.url).toLowerCase();
-        if (STATION_PATHS.some((prefix) => routedPath.startsWith(prefix))) {
-          buckets.push(STATIONS);
-        }
-        if (WRITE_METHODS.includes(request.method)) {
-          buckets.push(WRITES);
-        }
-        for (const bucket of buckets) {
-          const retryAfter = yield* spend(bucket, client);
-          if (Option.isSome(retryAfter)) {
-            return retryAfter;
-          }
-        }
         // Other ids are rejected by the endpoint itself.
         const accountId = accountIdOf(request.url);
         if (accountId === undefined || !isAccountId(accountId)) {
           return Option.none<Duration.Duration>();
         }
+        const client = clientOf(request);
         const paired = yield* devicesRepo.findByAccount(accountId);
         // A client out of misses is refused known accounts too: answering
         // them would tell its guesses apart.
@@ -159,7 +183,48 @@ export class RateLimits extends Context.Service<
           : yield* tokenLeft(ACCOUNT_MISSES, client);
       });
 
-      return RateLimits.of({ check });
+      const limit = <Failure, Requirements>(
+        httpApp: Effect.Effect<
+          HttpServerResponse.HttpServerResponse,
+          Failure,
+          Requirements
+        >,
+      ) =>
+        HttpServerRequest.HttpServerRequest.use((request) => {
+          const path = pathOf(request.url);
+          if (request.method === "GET" && path === "/") {
+            return httpApp;
+          }
+          let limited: Effect.Effect<
+            HttpServerResponse.HttpServerResponse,
+            Failure | RateLimiter.RateLimiterError,
+            Requirements | HttpServerRequest.HttpServerRequest
+          > = checkAccount(request).pipe(
+            Effect.flatMap(
+              Option.match({
+                onNone: () => httpApp,
+                onSome: (retryAfter) =>
+                  Effect.succeed(tooManyRequests(ACCOUNT_MISSES, retryAfter)),
+              }),
+            ),
+          );
+          // Innermost first, so ALL spends first, then STATIONS, then WRITES.
+          if (WRITE_METHODS.includes(request.method)) {
+            limited = byClient(WRITES)(limited);
+          }
+          // Matched as the router matches routes, so another spelling of a
+          // station path can't skip its bucket.
+          const routedPath = routedPathOf(request.url).toLowerCase();
+          if (STATION_PATHS.some((prefix) => routedPath.startsWith(prefix))) {
+            limited = byClient(STATIONS)(limited);
+          }
+          return byClient(ALL)(limited).pipe(
+            // The in-memory store does not fail.
+            Effect.catchTag("RateLimiterError", (error) => Effect.die(error)),
+          );
+        });
+
+      return RateLimits.of({ limit });
     }),
   ).pipe(
     Layer.provide(RateLimiter.layer),

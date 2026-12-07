@@ -134,6 +134,69 @@ describe("TuneIn", () => {
     ),
   );
 
+  /** TuneIn answering `Tune.ashx` with `first`, then with a stream. */
+  const tuneAnsweringFirst = (first: Response, tunes: URL[]) =>
+    TuneIn.layerNoDeps.pipe(
+      Layer.provide(
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request, url) => {
+            if (url.pathname === "/Tune.ashx") {
+              tunes.push(url);
+            }
+            const response =
+              url.pathname !== "/Tune.ashx"
+                ? new Response("", { status: 404 })
+                : tunes.length === 1
+                  ? first
+                  : new Response("http://a.example/1.mp3");
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(request, response),
+            );
+          }),
+        ),
+      ),
+    );
+
+  it.effect("asks again once TuneIn's Retry-After has passed", () => {
+    const tunes: URL[] = [];
+    return Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild((yield* TuneIn).station("s1"));
+      yield* TestClock.adjust("2900 millis");
+      assert.strictEqual(tunes.length, 1);
+      yield* TestClock.adjust("100 millis");
+      const station = yield* Fiber.join(fiber);
+      assert.strictEqual(tunes.length, 2);
+      assert.deepStrictEqual(station.streamUrls, ["http://a.example/1.mp3"]);
+    }).pipe(
+      Effect.provide(
+        tuneAnsweringFirst(
+          new Response("", { status: 429, headers: { "retry-after": "3" } }),
+          tunes,
+        ),
+      ),
+    );
+  });
+
+  for (const [name, status, headers] of [
+    ["without Retry-After", 503, {}],
+    ["asked to wait longer than a lookup lasts", 503, { "retry-after": "60" }],
+    ["after a 401, even with a Retry-After", 401, { "retry-after": "1" }],
+  ] as const) {
+    it.effect(`doesn't ask TuneIn again ${name}`, () => {
+      const tunes: URL[] = [];
+      return Effect.gen(function* () {
+        const error = yield* Effect.flip((yield* TuneIn).station("s1"));
+        assert.strictEqual(error._tag, "TuneInUnavailable");
+        assert.strictEqual(tunes.length, 1);
+      }).pipe(
+        Effect.provide(
+          tuneAnsweringFirst(new Response("", { status, headers }), tunes),
+        ),
+      );
+    });
+  }
+
   it.effect("reports a station TuneIn has no stream for", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip((yield* TuneIn).station("s9"));

@@ -1,15 +1,23 @@
 import { Context, Data, Effect, Layer, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/** A command exited with a non-zero code. */
+/** Whether a command exited 0. */
+export const succeeded = (status: ChildProcessSpawner.ExitStatus) =>
+  status._tag === "Exited" && status.code === 0;
+
+/** A command exited with a non-zero code or was killed by a signal. */
 export class CommandFailed extends Data.TaggedError("CommandFailed")<{
   readonly command: string;
-  readonly exitCode: number;
+  readonly exitStatus: ChildProcessSpawner.ExitStatus;
   readonly stderr: string;
 }> {
   override get message() {
     const detail = this.stderr.trim();
-    return `\`${this.command}\` failed with exit code ${this.exitCode}${detail ? `: ${detail}` : ""}`;
+    const how =
+      this.exitStatus._tag === "Signaled"
+        ? `was killed by ${this.exitStatus.signal}`
+        : `failed with exit code ${this.exitStatus.code}`;
+    return `\`${this.command}\` ${how}${detail ? `: ${detail}` : ""}`;
   }
 }
 
@@ -26,7 +34,7 @@ export class Shell extends Context.Service<
       args: readonly string[],
       options: { readonly cwd: string; readonly captureStderr?: boolean },
     ) => Effect.Effect<{
-      readonly exitCode: number;
+      readonly exitStatus: ChildProcessSpawner.ExitStatus;
       readonly stdout: string;
       readonly stderr: string;
     }>;
@@ -68,8 +76,8 @@ export class Shell extends Context.Service<
             ),
             { concurrency: 2 },
           );
-          const exitCode = yield* handle.exitCode;
-          return { exitCode, stdout, stderr };
+          const exitStatus = yield* handle.exitStatus;
+          return { exitStatus, stdout, stderr };
         },
         Effect.scoped,
         // A command that can't start (not installed, say) is a broken setup,
@@ -83,10 +91,10 @@ export class Shell extends Context.Service<
         options: { readonly cwd: string },
       ) {
         const result = yield* exec(command, args, options);
-        if (result.exitCode !== 0) {
+        if (!succeeded(result.exitStatus)) {
           return yield* new CommandFailed({
             command: [command, ...args].join(" "),
-            exitCode: result.exitCode,
+            exitStatus: result.exitStatus,
             stderr: result.stderr,
           });
         }
@@ -98,8 +106,8 @@ export class Shell extends Context.Service<
         args: readonly string[],
         options: { readonly cwd: string },
       ) {
-        const exitCode = yield* spawner
-          .exitCode(
+        const exitStatus = yield* spawner
+          .spawn(
             ChildProcess.make(command, args, {
               cwd: options.cwd,
               stdin: "inherit",
@@ -107,11 +115,15 @@ export class Shell extends Context.Service<
               stderr: "inherit",
             }),
           )
-          .pipe(Effect.orDie);
-        if (exitCode !== 0) {
+          .pipe(
+            Effect.flatMap((handle) => handle.exitStatus),
+            Effect.scoped,
+            Effect.orDie,
+          );
+        if (!succeeded(exitStatus)) {
           return yield* new CommandFailed({
             command: [command, ...args].join(" "),
-            exitCode,
+            exitStatus,
             stderr: "",
           });
         }

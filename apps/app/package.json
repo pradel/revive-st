@@ -45,7 +45,6 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
-    "expo-web-browser": "~58.1.0",
     "posthog-react-native": "5.0.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -61,8 +60,8 @@
     "react-native-zeroconf": "0.17.7"
   },
   "devDependencies": {
-    "@posthog/cli": "0.20.2",
     "@types/react": "~19.3.3",
+    "hog": "1.1.1",
     "typescript": "7.0.2"
   },
   "dependenciesMeta": {

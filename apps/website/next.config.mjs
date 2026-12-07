@@ -9,6 +9,10 @@ const config = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    // don't write the managed upgrade block into AGENTS.md on `next dev`
+    agentUpgrade: false,
+  },
 };
 
 export default withMDX(config);

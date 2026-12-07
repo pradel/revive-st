@@ -2,14 +2,21 @@ import { parseXml, type XmlNode } from "bose-api-speaker-client";
 import {
   Cache,
   Context,
-  type Duration,
+  Duration,
   Effect,
   Exit,
   Layer,
   Option,
+  Result,
+  Schedule,
   Schema,
 } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import {
+  FetchHttpClient,
+  Headers,
+  HttpClient,
+  HttpClientError,
+} from "effect/http";
 
 /** A TuneIn guide id: `s` stations, `p` programs, `t` topics. */
 export const StationId = Schema.String.check(Schema.isPattern(/^[a-z]\d+$/));
@@ -40,6 +47,44 @@ const DESCRIBE_URL = "https://opml.radiotime.com/describe.ashx";
  * back an `.m3u8` and the speaker plays nothing.
  */
 const STREAM_FORMATS = "mp3,aac,ogg";
+
+/**
+ * The longest `Retry-After` waited for, within a lookup's ten seconds, before
+ * asking TuneIn again; it asking for longer fails the lookup.
+ */
+const RETRY_AFTER_MAX = "5 seconds";
+
+/** The wait a `429` or `503` response's `Retry-After` asks for, when it has one. */
+const retryAfterOf = (error: unknown, now: number) => {
+  const response = HttpClientError.isHttpClientError(error)
+    ? error.response
+    : undefined;
+  const header =
+    response?.status === 429 || response?.status === 503
+      ? response.headers["retry-after"]
+      : undefined;
+  const retryAfter =
+    header === undefined ? undefined : Headers.parseRetryAfter(header);
+  return retryAfter !== undefined && Result.isSuccess(retryAfter)
+    ? Headers.retryAfterDelay(retryAfter.success, now)
+    : undefined;
+};
+
+/**
+ * Tries again after TuneIn's `Retry-After` (a `429` or `503`), and only then:
+ * not when it has none, or asks for more than `RETRY_AFTER_MAX`.
+ */
+const atMostRetryAfterMax = HttpClient.retryAfterAtMost(RETRY_AFTER_MAX);
+const afterRetryAfter = Schedule.forever.pipe(
+  Schedule.while(
+    (metadata) =>
+      retryAfterOf(metadata.input, metadata.now) !== undefined &&
+      atMostRetryAfterMax(metadata),
+  ),
+  Schedule.modifyDelay(({ input, now }) =>
+    Effect.succeed(retryAfterOf(input, now) ?? Duration.zero),
+  ),
+);
 
 /** How many stations the cache holds; the least recently used goes first. */
 const CACHE_CAPACITY = 1000;
@@ -113,6 +158,7 @@ export class TuneIn extends Context.Service<
       const getText = (url: string, urlParams: Record<string, string>) =>
         client.get(url, { urlParams }).pipe(
           Effect.flatMap((response) => response.text),
+          Effect.retry({ times: 1, schedule: afterRetryAfter }),
           Effect.timeout("10 seconds"),
           Effect.mapError((reason) => new TuneInUnavailable({ reason })),
         );

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { ByteSize, Cause, Duration, Effect, Exit, Layer, Option } from "effect";
+import { ByteSize, Cause, Effect, Exit, Layer, Option } from "effect";
 import {
   HttpIncomingMessage,
   HttpMiddleware,
@@ -238,40 +238,21 @@ const trustForwardedHeaders = HttpMiddleware.xForwardedHeaders({
 });
 
 /**
- * Answers a request over one of its client's limits with a bare `429` and
- * `Retry-After`, before its body is read. It is not logged: a client hitting
- * its limits would flood the logs.
+ * Answers a request over one of its client's limits with a bare `429`,
+ * `Retry-After` and `RateLimit-*` headers, before its body is read. It is not
+ * logged: a client hitting its limits would flood the logs.
  */
 const rateLimit = <Failure, Requirements>(
   httpApp: Effect.Effect<
     HttpServerResponse.HttpServerResponse,
     Failure,
-    Requirements | HttpServerRequest.HttpServerRequest
+    Requirements
   >,
 ) =>
-  HttpServerRequest.HttpServerRequest.use((request) =>
-    RateLimits.use((limits) => limits.check(request)).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => httpApp,
-          onSome: (retryAfter) =>
-            Effect.succeed(
-              HttpServerResponse.empty({
-                status: 429,
-                headers: {
-                  "retry-after": String(
-                    Math.max(
-                      1,
-                      Math.ceil(Duration.toMillis(retryAfter) / 1000),
-                    ),
-                  ),
-                },
-              }),
-            ),
-        }),
-      ),
-    ),
-  );
+  Effect.gen(function* () {
+    const limits = yield* RateLimits;
+    return yield* limits.limit(httpApp);
+  });
 
 /**
  * The largest request body read. The biggest legitimate ones (six presets
