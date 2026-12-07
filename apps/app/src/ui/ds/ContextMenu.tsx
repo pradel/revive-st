@@ -67,6 +67,8 @@ export function ContextMenu({
       })}
       <MenuView
         ref={setMenu}
+        // The app is always dark; the menu would follow the phone's theme.
+        colorScheme="dark"
         style={$anchor}
         actions={actions.map(toMenuAction)}
         onPressAction={({ nativeEvent }) => {
