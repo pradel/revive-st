@@ -13,10 +13,16 @@ import { REDACTIONS } from "./src/lib/crash-report-scrub.ts";
 // PostHog's config plugin uploads source maps and native debug symbols from
 // every build, which fails without a PostHog key. So it's only added where
 // the key is set: the EAS preview and production environments, and not the
-// builds contributors make.
+// builds contributors make. `hog` uploads them, and a rebuild of the same
+// code skips what PostHog already has instead of failing.
 const crashSymbolsPlugins: NonNullable<ExpoConfig["plugins"]> = process.env
-  .POSTHOG_CLI_API_KEY
-  ? [["posthog-react-native/expo", { uploadNativeSymbols: true }]]
+  .HOG_PERSONAL_API_KEY
+  ? [
+      [
+        "posthog-react-native/expo",
+        { uploadNativeSymbols: true, skipOnConflict: true },
+      ],
+    ]
   : [];
 
 /**
