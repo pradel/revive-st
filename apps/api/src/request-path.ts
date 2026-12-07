@@ -43,3 +43,36 @@ export const accountIdOf = (url: string) => {
   const segment = /\/account\/([^/]+)/i.exec(routedPathOf(url))?.[1];
   return segment === undefined ? undefined : decodePathSegment(segment);
 };
+
+/**
+ * The paths under which a request names an account, as the router matches
+ * them: an endpoint or the 404 fallback in `http.ts` serves every one of them
+ * for these methods, with the account id redacted in its span.
+ */
+export const ACCOUNT_PATH_PREFIXES = [
+  "/streaming/account/",
+  "/streaming/software/update/account/",
+  "/api/internal/account/",
+] as const;
+
+/** The methods the account paths are routed for; HEAD gets the GET route. */
+export const ACCOUNT_PATH_METHODS = [
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+] as const;
+
+/** Whether a route serves `url` under `ACCOUNT_PATH_PREFIXES` for `method`. */
+export const isRoutedAccountRequest = (method: string, url: string) => {
+  const path = routedPathOf(url).toLowerCase();
+  return (
+    (method === "HEAD" ||
+      (ACCOUNT_PATH_METHODS as readonly string[]).includes(method)) &&
+    ACCOUNT_PATH_PREFIXES.some(
+      (prefix) => path.startsWith(prefix) && path.length > prefix.length,
+    )
+  );
+};

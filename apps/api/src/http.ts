@@ -20,7 +20,13 @@ import { MargeHandlers } from "./handlers/marge.ts";
 import { ServerHandlers } from "./handlers/server.ts";
 import { StatsHandlers, UpdatesHandlers } from "./handlers/speaker-services.ts";
 import { AnswerRefusals, RateLimits, Refusal } from "./rate-limit.ts";
-import { ACCOUNT_SEGMENT, accountIdOf, pathOf } from "./request-path.ts";
+import {
+  ACCOUNT_PATH_METHODS,
+  ACCOUNT_PATH_PREFIXES,
+  ACCOUNT_SEGMENT,
+  accountIdOf,
+  pathOf,
+} from "./request-path.ts";
 
 const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
   openapiPath: OPENAPI_PATH,
@@ -52,30 +58,31 @@ const DocsLayer = HttpApiScalar.layerCdn(ReviveApi, { path: DOCS_PATH });
 const UnroutedAccountPathsLayer = Layer.effectDiscard(
   Effect.flatMap(HttpRouter.HttpRouter, (router) =>
     Effect.forEach(
-      [
-        "/streaming/account/:accountId",
-        "/streaming/account/:accountId/*",
-        // `/streaming/software/update/account/:accountId` itself is an endpoint.
-        "/streaming/software/update/account/:accountId/*",
-        "/api/internal/account/:accountId",
-        "/api/internal/account/:accountId/*",
-      ] as const,
-      (path) =>
-        Effect.forEach(
-          ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const,
-          (method) =>
-            router.add(
-              method,
-              path,
-              (request) =>
-                Effect.fail(
-                  new HttpServerError.HttpServerError({
-                    reason: new HttpServerError.RouteNotFound({ request }),
-                  }),
+      ACCOUNT_PATH_PREFIXES.flatMap((prefix) =>
+        ACCOUNT_PATH_METHODS.flatMap((method) =>
+          ([`${prefix}:accountId`, `${prefix}:accountId/*`] as const)
+            // An endpoint already serves it.
+            .filter(
+              (path) =>
+                !(
+                  method === "GET" &&
+                  path === "/streaming/software/update/account/:accountId"
                 ),
-              { redactedParams: ["accountId"] },
+            )
+            .map((path) => [method, path] as const),
+        ),
+      ),
+      ([method, path]) =>
+        router.add(
+          method,
+          path,
+          (request) =>
+            Effect.fail(
+              new HttpServerError.HttpServerError({
+                reason: new HttpServerError.RouteNotFound({ request }),
+              }),
             ),
-          { discard: true },
+          { redactedParams: ["accountId"] },
         ),
       { discard: true },
     ),

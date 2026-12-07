@@ -234,6 +234,11 @@ describe("rate limits", () => {
           yield* get(`/streaming/account/${randomUUID()}/full`),
           "180",
         );
+        // Refused too where no route serves the path.
+        yield* assertTooManyRequests(
+          yield* get(`/elsewhere/account/${randomUUID()}`),
+          "180",
+        );
         // Answering would tell a paired account from an unpaired one.
         yield* assertTooManyRequests(
           yield* get(`/streaming/account/${household}/full`),
@@ -262,8 +267,13 @@ describe("rate limits", () => {
       const firstSpan = spans.length;
       const household = randomUUID();
       const device = speaker("traced");
-      // Refused by the writes bucket, on an endpoint.
-      yield* statuses(60, () => syncPresets(device, [], household));
+      // Refused by the writes bucket, on an endpoint. The first write pairs
+      // the household, so the others don't spend account misses.
+      assert.strictEqual(
+        (yield* syncPresets(device, [], household)).status,
+        200,
+      );
+      yield* statuses(59, () => syncPresets(device, [], household));
       yield* assertTooManyRequests(
         yield* syncPresets(device, [], household),
         "1",

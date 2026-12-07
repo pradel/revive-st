@@ -11,7 +11,12 @@ import { RADIO_BROWSER_BASE_PATH, TUNEIN_BASE_PATH } from "./api/bmx.ts";
 import { ClientIpHeader } from "./config.ts";
 import { DevicesRepo } from "./devices/devices-repo.ts";
 import { AccountId } from "./marge/account.ts";
-import { accountIdOf, pathOf, routedPathOf } from "./request-path.ts";
+import {
+  accountIdOf,
+  isRoutedAccountRequest,
+  pathOf,
+  routedPathOf,
+} from "./request-path.ts";
 
 /** A token bucket each client has: `limit` requests, refilled over `window`. */
 interface Bucket {
@@ -101,7 +106,8 @@ export class RateLimits extends Context.Service<
     /**
      * Answers a request over one of its client's limits with a bare `429`,
      * `Retry-After` and `RateLimit-*` headers, before running `httpApp`; a
-     * request naming an account runs it with its `Refusal`, to be routed.
+     * request on a routed account path runs it with its `Refusal`, to be
+     * routed.
      * Every bucket the request falls in spends a token, in order, and every
      * response reports the bucket with the fewest left.
      */
@@ -251,7 +257,7 @@ export class RateLimits extends Context.Service<
             // The in-memory store does not fail.
             Effect.catchTag("RateLimiterError", (error) => Effect.die(error)),
             Effect.flatMap((response) =>
-              served || accountIdOf(request.url) === undefined
+              served || !isRoutedAccountRequest(request.method, request.url)
                 ? Effect.succeed(response)
                 : httpApp.pipe(Effect.provideService(Refusal, response)),
             ),
