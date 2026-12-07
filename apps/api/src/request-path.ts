@@ -48,12 +48,17 @@ export const accountIdOf = (url: string) => {
  */
 export const redactAccountIds = (text: string, replacement: string) => {
   const segments = text.split("/");
+  // Read before replacing: in `/account/account/x`, both may be ids.
+  const markers = segments.map(
+    (segment) => decodePathSegment(segment).toLowerCase() === "account",
+  );
   for (let index = 0; index < segments.length - 1; index++) {
-    if (decodePathSegment(segments[index]).toLowerCase() === "account") {
-      do {
-        index++;
-      } while (index < segments.length - 1 && segments[index] === "");
-      segments[index] = segments[index].replace(/^[^?#;]*/, replacement);
+    if (markers[index]) {
+      let target = index + 1;
+      while (target < segments.length - 1 && segments[target] === "") {
+        target++;
+      }
+      segments[target] = segments[target].replace(/^[^?#;]*/, replacement);
     }
   }
   return segments.join("/");

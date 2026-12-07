@@ -443,6 +443,7 @@ layer(TestLayer, { excludeTestServices: true })("HTTP API", (it) => {
       yield* syncPresets(speaker("logged"), [], accountId);
       yield* HttpClient.get(`/streaming/account/${accountId}/unknown-route`);
       yield* HttpClient.get(`/streaming/account/${accountId}/full`);
+      yield* HttpClient.get(`/elsewhere/account/account/${accountId}`);
       yield* HttpClient.execute(
         HttpClientRequest.post(`/streaming/account/${accountId}/device/`).pipe(
           HttpClientRequest.bodyText(
