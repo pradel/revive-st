@@ -13,7 +13,7 @@ export interface ChipProps {
 
 export function Chip({ label, selected = false, onPress }: ChipProps) {
   const content = (
-    <Text variant="subhead" color={selected ? "onAccent" : "textPrimary"}>
+    <Text variant="subhead" color={selected ? "bg" : "textPrimary"}>
       {label}
     </Text>
   );
@@ -46,8 +46,9 @@ const $base: ViewStyle = {
   backgroundColor: color.surface2,
 };
 
+/** Selected is white, like the current tab: the accent stays for actions. */
 const $selected: ViewStyle = {
-  backgroundColor: color.accent,
+  backgroundColor: color.textPrimary,
 };
 
 const $pressed: ViewStyle = {
