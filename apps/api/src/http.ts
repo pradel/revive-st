@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { ByteSize, Cause, Effect, Exit, Layer, Option } from "effect";
+import { ByteSize, Cause, Effect, Exit, Layer, Option, Tracer } from "effect";
 import {
   HttpIncomingMessage,
   HttpMiddleware,
@@ -20,7 +20,7 @@ import { MargeHandlers } from "./handlers/marge.ts";
 import { ServerHandlers } from "./handlers/server.ts";
 import { StatsHandlers, UpdatesHandlers } from "./handlers/speaker-services.ts";
 import { RateLimits } from "./rate-limit.ts";
-import { ACCOUNT_SEGMENT, accountIdOf, pathOf } from "./request-path.ts";
+import { accountIdOf, pathOf, redactAccountIds } from "./request-path.ts";
 
 const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
   openapiPath: OPENAPI_PATH,
@@ -42,42 +42,33 @@ const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
 const DocsLayer = HttpApiScalar.layerCdn(ReviveApi, { path: DOCS_PATH });
 
 /**
- * Requests on an account path no endpoint serves, such as a speaker call this
- * server lacks, answered as the router answers them (`404`, logged as "No
- * route for request"), but with the account id redacted in their span as on
- * the API's own routes. Not for HEAD: the router answers it from the GET
- * route.
+ * The tracer, with the account id replaced by `REDACTED` in every span
+ * attribute, such as a server span's `url.path` and `url.full`, whether a
+ * route matched or not. The id is the only secret guarding a household's
+ * presets.
  */
-const UnroutedAccountPathsLayer = Layer.effectDiscard(
-  Effect.flatMap(HttpRouter.HttpRouter, (router) =>
-    Effect.forEach(
-      [
-        "/streaming/account/:accountId",
-        "/streaming/account/:accountId/*",
-        // `/streaming/software/update/account/:accountId` itself is an endpoint.
-        "/streaming/software/update/account/:accountId/*",
-        "/api/internal/account/:accountId",
-        "/api/internal/account/:accountId/*",
-      ] as const,
-      (path) =>
-        Effect.forEach(
-          ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const,
-          (method) =>
-            router.add(
-              method,
-              path,
-              (request) =>
-                Effect.fail(
-                  new HttpServerError.HttpServerError({
-                    reason: new HttpServerError.RouteNotFound({ request }),
-                  }),
-                ),
-              { redactedParams: ["accountId"] },
-            ),
-          { discard: true },
-        ),
-      { discard: true },
-    ),
+const RedactedSpansLayer = Layer.effect(
+  Tracer.Tracer,
+  Effect.map(Effect.tracer, (tracer) =>
+    // Without an exporter, the server makes no spans.
+    tracer === Tracer.nativeTracer
+      ? tracer
+      : Tracer.make({
+          span(options) {
+            const span = tracer.span(options);
+            const attribute = span.attribute.bind(span);
+            span.attribute = (key, value) => {
+              attribute(
+                key,
+                typeof value === "string"
+                  ? redactAccountIds(value, "REDACTED")
+                  : value,
+              );
+            };
+            return span;
+          },
+          context: tracer.context,
+        }),
   ),
 );
 
@@ -107,7 +98,7 @@ const redactedPath = (url: string) => {
   const path = pathOf(url);
   const accountId = accountIdOf(path);
   return {
-    path: path.replace(ACCOUNT_SEGMENT, "$1…"),
+    path: redactAccountIds(path, "…"),
     redact: (text: string) =>
       accountId === undefined ? text : text.replaceAll(accountId, "…"),
   };
@@ -267,13 +258,7 @@ const MAX_BODY_SIZE = ByteSize.kibibytes(32);
  * `TuneIn`, `RadioBrowser`, `RateLimits` and the platform services of the server layer.
  */
 export const HttpAppLayer = HttpRouter.serve(
-  Layer.mergeAll(
-    ApiLayer,
-    DocsLayer,
-    MediaLayer,
-    NotModifiedLayer,
-    UnroutedAccountPathsLayer,
-  ),
+  Layer.mergeAll(ApiLayer, DocsLayer, MediaLayer, NotModifiedLayer),
   {
     // Speakers register devices both with and without a trailing slash.
     routerConfig: { ignoreTrailingSlash: true },
@@ -283,4 +268,4 @@ export const HttpAppLayer = HttpRouter.serve(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_BODY_SIZE),
       ),
   },
-);
+).pipe(Layer.provide(RedactedSpansLayer));
