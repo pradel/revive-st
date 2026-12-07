@@ -6,7 +6,8 @@ import {
 
 import { color, radius, type ColorName } from "@/ui/tokens";
 
-import { Icon, type IconName } from "./Icon";
+import { AnimatedIcon } from "./AnimatedIcon";
+import type { IconName } from "./Icon";
 
 export type IconButtonVariant = "plain" | "filled" | "accent";
 
@@ -60,7 +61,7 @@ export function IconButton({
         pressed && $pressed,
       ]}
     >
-      <Icon
+      <AnimatedIcon
         name={icon}
         size={iconSize ?? Math.round(diameter * 0.5)}
         color={disabled ? "textTertiary" : (tint ?? VARIANT_TINT[variant])}
