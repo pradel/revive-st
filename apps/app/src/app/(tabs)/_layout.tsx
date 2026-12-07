@@ -6,18 +6,19 @@ import { color } from "@/ui/tokens";
 const android = Platform.OS === "android";
 
 /**
- * Android: the Material bar on a raised surface, with the mini player docked
- * on top of it (`NowPlayingBar`), a mint selection pill and grey unselected
- * tabs. iOS keeps the system bar.
+ * The current tab is white and the others grey, without the accent, which
+ * stays for actions. Android: the Material bar on a raised surface, with the
+ * mini player docked on top of it (`NowPlayingBar`) and a neutral selection
+ * pill. iOS keeps the system bar, whose glass bubble marks the current tab.
  */
 const androidBar = android
   ? {
-      indicatorColor: color.accentMuted,
-      rippleColor: color.accentMuted,
-      iconColor: { default: color.textSecondary, selected: color.accent },
+      indicatorColor: color.surface3,
+      rippleColor: color.surface3,
+      iconColor: { default: color.textSecondary, selected: color.textPrimary },
       labelStyle: {
         default: { color: color.textSecondary },
-        selected: { color: color.accent, fontWeight: "600" as const },
+        selected: { color: color.textPrimary, fontWeight: "600" as const },
       },
     }
   : {};
@@ -26,7 +27,7 @@ export default function TabLayout() {
   return (
     <NativeTabs
       backgroundColor={android ? color.surface1 : color.bg}
-      tintColor={color.accent}
+      tintColor={color.textPrimary}
       {...androidBar}
     >
       <NativeTabs.Trigger name="(home)">
