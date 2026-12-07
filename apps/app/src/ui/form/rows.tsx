@@ -233,7 +233,12 @@ export function FormPickerRow<Value extends PickerItemValue>({
   onChange: (value: Value) => void;
 }) {
   const picker = (
-    <Picker selectedValue={value} onValueChange={onChange} enabled={!disabled}>
+    <Picker
+      selectedValue={value}
+      onValueChange={onChange}
+      enabled={!disabled}
+      accessibilityLabel={label}
+    >
       {options.map((option) => (
         <Picker.Item
           key={String(option.value)}
