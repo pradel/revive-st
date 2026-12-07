@@ -21,8 +21,7 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
 patchedDependencies:
-  expo-modules-jsi@58.0.22: patches/expo-modules-jsi@58.0.22.patch
-  react-native-wifi-reborn@4.13.6: patches/react-native-wifi-reborn@4.13.6.patch
+  expo-modules-jsi@58.0.24: patches/expo-modules-jsi@58.0.24.patch
 minimumReleaseAgeExclude:
   - "@expo/cli@58.1.18"
   - "@expo/config@58.0.10"
@@ -42,6 +41,11 @@ minimumReleaseAgeExclude:
   - expo-dev-client@58.0.18
   - expo-dev-launcher@58.0.18
   - expo-router@58.0.29
+  - "@effect/platform-node-shared@4.2.1"
+  - "@effect/platform-node@4.2.1"
+  - "@effect/sql-sqlite-node@4.2.1"
+  - "@effect/vitest@4.2.1"
+  - effect@4.2.1
 permissions:
   drizzle-kit:
     skills: false

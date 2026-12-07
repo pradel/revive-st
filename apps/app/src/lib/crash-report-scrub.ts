@@ -1,9 +1,10 @@
 /**
  * What an error message never carries in a crash report: household account
  * ids, which grant access to a household's presets, then speakers' device ids
- * and addresses.
+ * and addresses. `app.config.ts` gives the native crash reports, which the
+ * JavaScript `before_send` never sees, the same redactions.
  */
-const REDACTIONS: readonly [RegExp, string][] = [
+export const REDACTIONS: readonly [RegExp, string][] = [
   [
     /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
     "<account>",
