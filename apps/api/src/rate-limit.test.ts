@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Logger, References } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  Layer,
+  Logger,
+  References,
+  Tracer,
+} from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -28,6 +35,9 @@ import {
 /** Every log line the server writes, Debug included, as JSON. */
 const logLines: string[] = [];
 
+/** Every span the server starts, as OTLP would export it. */
+const spans: Tracer.NativeSpan[] = [];
+
 // Built for each test, so each starts with full buckets.
 const TestLayer = HttpAppLayer.pipe(
   Layer.provide(
@@ -52,6 +62,16 @@ const TestLayer = HttpAppLayer.pipe(
       }),
     ]),
     Layer.succeed(References.MinimumLogLevel, "All"),
+    Layer.succeed(
+      Tracer.Tracer,
+      Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          spans.push(span);
+          return span;
+        },
+      }),
+    ),
   ]),
   Layer.provideMerge(NodeHttpServer.layerTest),
 );
@@ -235,5 +255,49 @@ describe("rate limits", () => {
           "180",
         );
       }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("trace refusals without the account id", () =>
+    Effect.gen(function* () {
+      const firstSpan = spans.length;
+      const household = randomUUID();
+      const device = speaker("traced");
+      // Refused by the writes bucket, on an endpoint.
+      yield* statuses(60, () => syncPresets(device, [], household));
+      yield* assertTooManyRequests(
+        yield* syncPresets(device, [], household),
+        "1",
+      );
+      // Refused by the misses bucket, on a path no endpoint serves.
+      const strangers = Array.from({ length: 20 }, () => randomUUID());
+      yield* Effect.forEach(strangers.slice(0, 19), (accountId) =>
+        get(`/streaming/account/${accountId}/unknown-route`),
+      );
+      yield* assertTooManyRequests(
+        yield* get(`/streaming/account/${strangers[19]}/unknown-route`),
+        "180",
+      );
+
+      const refused = spans
+        .slice(firstSpan)
+        .filter(
+          (span) =>
+            span.kind === "server" &&
+            span.attributes.get("http.response.status_code") === 429,
+        );
+      assert.deepStrictEqual(
+        refused.map((span) => span.attributes.get("url.path")),
+        [
+          `/api/internal/account/REDACTED/device/${device}/presets`,
+          "/streaming/account/REDACTED/unknown-route",
+        ],
+      );
+      for (const span of spans.slice(firstSpan)) {
+        const attributes = JSON.stringify([...span.attributes]);
+        for (const accountId of [household, ...strangers]) {
+          assert.notInclude(attributes, accountId);
+        }
+      }
+    }).pipe(Effect.provide(TestLayer)),
   );
 });

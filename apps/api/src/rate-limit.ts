@@ -1,6 +1,7 @@
 import { Context, Duration, Effect, Layer, Option, Schema } from "effect";
 import {
   HttpMiddleware,
+  HttpRouter,
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
@@ -69,6 +70,28 @@ const tooManyRequests = (bucket: Bucket, retryAfter: Duration.Duration) => {
 };
 
 /**
+ * The `429` a request naming an account was refused with. Such a request is
+ * still routed, so its server span records the path with the account id
+ * redacted, as the route it matches does; `AnswerRefusals` then answers it
+ * instead of the route's handler.
+ */
+export class Refusal extends Context.Service<
+  Refusal,
+  HttpServerResponse.HttpServerResponse
+>()("@revive-st/api/RateLimits/Refusal") {}
+
+/**
+ * Route middleware answering a `Refusal` in place of the route's handler. Every
+ * route an account path can reach needs it.
+ */
+export const AnswerRefusals = HttpRouter.middleware((handler) =>
+  Effect.flatMap(
+    Effect.serviceOption(Refusal),
+    Option.match({ onNone: () => handler, onSome: Effect.succeed }),
+  ),
+).layer;
+
+/**
  * Per-client request limits, counted in memory: they restart with the server,
  * which is fine for limits against abuse.
  */
@@ -77,7 +100,8 @@ export class RateLimits extends Context.Service<
   {
     /**
      * Answers a request over one of its client's limits with a bare `429`,
-     * `Retry-After` and `RateLimit-*` headers, before running `httpApp`.
+     * `Retry-After` and `RateLimit-*` headers, before running `httpApp`; a
+     * request naming an account runs it with its `Refusal`, to be routed.
      * Every bucket the request falls in spends a token, in order, and every
      * response reports the bucket with the fewest left.
      */
@@ -195,6 +219,11 @@ export class RateLimits extends Context.Service<
           if (request.method === "GET" && path === "/") {
             return httpApp;
           }
+          let served = false;
+          const serve = Effect.suspend(() => {
+            served = true;
+            return httpApp;
+          });
           let limited: Effect.Effect<
             HttpServerResponse.HttpServerResponse,
             Failure | RateLimiter.RateLimiterError,
@@ -202,7 +231,7 @@ export class RateLimits extends Context.Service<
           > = checkAccount(request).pipe(
             Effect.flatMap(
               Option.match({
-                onNone: () => httpApp,
+                onNone: () => serve,
                 onSome: (retryAfter) =>
                   Effect.succeed(tooManyRequests(ACCOUNT_MISSES, retryAfter)),
               }),
@@ -221,6 +250,11 @@ export class RateLimits extends Context.Service<
           return byClient(ALL)(limited).pipe(
             // The in-memory store does not fail.
             Effect.catchTag("RateLimiterError", (error) => Effect.die(error)),
+            Effect.flatMap((response) =>
+              served || accountIdOf(request.url) === undefined
+                ? Effect.succeed(response)
+                : httpApp.pipe(Effect.provideService(Refusal, response)),
+            ),
           );
         });
 

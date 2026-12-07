@@ -19,7 +19,7 @@ import { InternalHandlers } from "./handlers/internal.ts";
 import { MargeHandlers } from "./handlers/marge.ts";
 import { ServerHandlers } from "./handlers/server.ts";
 import { StatsHandlers, UpdatesHandlers } from "./handlers/speaker-services.ts";
-import { RateLimits } from "./rate-limit.ts";
+import { AnswerRefusals, RateLimits, Refusal } from "./rate-limit.ts";
 import { ACCOUNT_SEGMENT, accountIdOf, pathOf } from "./request-path.ts";
 
 const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
@@ -32,6 +32,7 @@ const ApiLayer = HttpApiBuilder.layer(ReviveApi, {
     InternalHandlers,
     UpdatesHandlers,
     StatsHandlers,
+    AnswerRefusals,
   ]),
 );
 
@@ -79,7 +80,7 @@ const UnroutedAccountPathsLayer = Layer.effectDiscard(
       { discard: true },
     ),
   ),
-);
+).pipe(Layer.provide(AnswerRefusals));
 
 /** Icons referenced by the BMX registry. */
 const MediaLayer = HttpStaticServer.layer({
@@ -137,8 +138,9 @@ const appAttributes = (
  * Logs responses with a 4xx or 5xx status, with the XML or JSON body of the
  * request: a 404 is how a speaker call this server lacks shows up, a 400 what
  * a speaker sent that it rejected. Other responses log at Debug; Railway's
- * HTTP logs and the request's trace already record them. Replaces Effect's
- * request logger, which would log the account id.
+ * HTTP logs and the request's trace already record them. A request the rate
+ * limits refused is not logged: a client hitting its limits would flood the
+ * logs. Replaces Effect's request logger, which would log the account id.
  */
 const logResponses = <Failure, Requirements>(
   httpApp: Effect.Effect<
@@ -152,6 +154,9 @@ const logResponses = <Failure, Requirements>(
     const app = appAttributes(request.headers);
     return Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan(app);
+      if (Option.isSome(yield* Effect.serviceOption(Refusal))) {
+        return yield* httpApp;
+      }
       // Read before the handler, which reads it again from the request's cache.
       const body = isXmlOrJson(request.headers["content-type"])
         ? yield* request.text.pipe(Effect.orElseSucceed(() => ""))
