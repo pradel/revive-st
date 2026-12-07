@@ -41,6 +41,10 @@ const posthog =
       })
     : null;
 
+// The language the app shows, on JavaScript and native reports alike: it is
+// only in English. `$locale` has the device's.
+posthog?.setAppLanguage("en");
+
 // Release tagging: PostHog links these EAS properties to the project and
 // account on expo.dev. The app version and build are already on every report.
 // The EAS Update ones (`eas/update_id`, `eas/channel`, `eas/runtime_version`)
