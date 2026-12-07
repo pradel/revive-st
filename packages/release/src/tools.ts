@@ -166,7 +166,11 @@ export class GitHub extends Context.Service<
           if (succeeded(result.exitStatus)) {
             return Option.some(yield* decodeJson(GitHubRelease, result.stdout));
           }
-          if (result.stderr.includes("release not found")) {
+          // A killed `gh` fails even if it already said the release is missing.
+          if (
+            result.exitStatus._tag === "Exited" &&
+            result.stderr.includes("release not found")
+          ) {
             return Option.none();
           }
           return yield* new CommandFailed({

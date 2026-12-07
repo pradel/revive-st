@@ -54,11 +54,15 @@ const STREAM_FORMATS = "mp3,aac,ogg";
  */
 const RETRY_AFTER_MAX = "5 seconds";
 
-/** The wait a failed request's `Retry-After` asks for, when it has one. */
+/** The wait a `429` or `503` response's `Retry-After` asks for, when it has one. */
 const retryAfterOf = (error: unknown, now: number) => {
-  const header = HttpClientError.isHttpClientError(error)
-    ? error.response?.headers["retry-after"]
+  const response = HttpClientError.isHttpClientError(error)
+    ? error.response
     : undefined;
+  const header =
+    response?.status === 429 || response?.status === 503
+      ? response.headers["retry-after"]
+      : undefined;
   const retryAfter =
     header === undefined ? undefined : Headers.parseRetryAfter(header);
   return retryAfter !== undefined && Result.isSuccess(retryAfter)

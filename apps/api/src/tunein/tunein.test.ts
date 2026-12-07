@@ -178,9 +178,10 @@ describe("TuneIn", () => {
     );
   });
 
-  for (const [name, headers] of [
-    ["without Retry-After", {}],
-    ["asked to wait longer than a lookup lasts", { "retry-after": "60" }],
+  for (const [name, status, headers] of [
+    ["without Retry-After", 503, {}],
+    ["asked to wait longer than a lookup lasts", 503, { "retry-after": "60" }],
+    ["after a 401, even with a Retry-After", 401, { "retry-after": "1" }],
   ] as const) {
     it.effect(`doesn't ask TuneIn again ${name}`, () => {
       const tunes: URL[] = [];
@@ -190,7 +191,7 @@ describe("TuneIn", () => {
         assert.strictEqual(tunes.length, 1);
       }).pipe(
         Effect.provide(
-          tuneAnsweringFirst(new Response("", { status: 503, headers }), tunes),
+          tuneAnsweringFirst(new Response("", { status, headers }), tunes),
         ),
       );
     });
