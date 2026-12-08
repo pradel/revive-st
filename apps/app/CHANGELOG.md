@@ -1,11 +1,31 @@
 # @revive-st/app
 
+## 0.0.8
+
+### Patch Changes
+
+- On Android, long-press and source menus stay dark when the phone uses a light theme. ([#157](https://github.com/pradel/revive-st/pull/157))
+
+- On iOS, play/pause, mute and favourite buttons now animate between their symbols. ([#153](https://github.com/pradel/revive-st/pull/153))
+
+- Crash reports say which language the app is shown in. ([#155](https://github.com/pradel/revive-st/pull/155))
+
+- Native crash reports leave out account ids, speaker ids and IP addresses, as JavaScript error reports already did. ([#149](https://github.com/pradel/revive-st/pull/149))
+
+- Show selected chips, segments and mute in white or grey instead of mint, like the tab bar. ([#159](https://github.com/pradel/revive-st/pull/159))
+
+- Mark the current tab in white instead of mint, with a neutral pill on Android. ([#158](https://github.com/pradel/revive-st/pull/158))
+
+- Play a light haptic tick on each step while dragging a slider, such as volume. ([#160](https://github.com/pradel/revive-st/pull/160))
+
+- Screen readers name each picker in settings. The server asks TuneIn again when it says to wait a few seconds, and rate-limited responses carry `RateLimit-*` headers. ([#151](https://github.com/pradel/revive-st/pull/151))
+
 ## 0.0.7
 
 ### Patch Changes
 
 - Stereo pairs: two SoundTouch 10s play as one speaker, one left and one right. ([#148](https://github.com/pradel/revive-st/pull/148))
-  
+
   - Pair them from a SoundTouch 10's settings: pick the other speaker, which side each plays and a name. The pair then shows as one speaker.
   - The pair's settings rename it, set its left/right balance, unpair it, and open each speaker's own settings. The right speaker's preset buttons play the pair's presets.
   - When the right speaker drops out, the pair shows "Partner unreachable" and can't be picked to play; the left one goes to standby about 30 seconds later.
@@ -42,7 +62,7 @@
 ### Patch Changes
 
 - e5a325b: Several speakers, radio through other servers, and a redesigned setup.
-  
+
   - Speakers you've used before show at launch, marked "Connecting…" or "Offline", and reconnect when you return to the app.
   - The mini player, Home presets and Now Playing control one selected speaker; swipe the mini player or tap "Change" to pick another.
   - Home and speaker settings show each speaker's server (Revive ST, Bose, soundcork, AfterTouch, STR) and whether its radio is ready.
