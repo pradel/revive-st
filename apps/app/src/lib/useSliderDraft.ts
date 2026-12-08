@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { haptics } from "@/lib/haptics";
+
 export interface SliderDraft {
   /** Value to show: the drag in progress, else the remote value. */
   value: number;
@@ -18,6 +20,7 @@ export interface SliderDraft {
  * Local draft of a remote value for a native slider. The draft follows
  * `value` when it changes underneath (e.g. the speaker reports a new volume),
  * except during a drag, and `onCommit` is called once when the drag ends.
+ * Each step of a drag plays a light tick, like turning a dial.
  */
 export function useSliderDraft(
   value: number,
@@ -47,6 +50,9 @@ export function useSliderDraft(
     // Native sliders can report their current value without a drag.
     if (next === draft && pendingRef.current === null) {
       return;
+    }
+    if (next !== draft) {
+      haptics.selection();
     }
     pendingRef.current = next;
     setDraft(next);
