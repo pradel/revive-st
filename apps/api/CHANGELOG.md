@@ -1,5 +1,15 @@
 # @revive-st/api
 
+## 0.0.7
+
+### Patch Changes
+
+- Traces leave out account ids on every request, including ones refused by the rate limits. ([#156](https://github.com/pradel/revive-st/pull/156))
+
+- Traces no longer record household account ids: the server replaces them with `REDACTED` in request paths, including for speaker calls it doesn't serve. ([#152](https://github.com/pradel/revive-st/pull/152))
+
+- Screen readers name each picker in settings. The server asks TuneIn again when it says to wait a few seconds, and rate-limited responses carry `RateLimit-*` headers. ([#151](https://github.com/pradel/revive-st/pull/151))
+
 ## 0.0.6
 
 ### Patch Changes
@@ -17,7 +27,7 @@
 ### Patch Changes
 
 - e5a325b: Built-in SQLite, continuous backups, speaker contacts and input limits.
-  
+
   - The database runs on Node's built-in SQLite; `DATABASE_PATH` (default `/data/revivest.db` in the container) replaces `DATABASE_URL`.
   - With `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` set, Litestream backs the database up to S3-compatible storage beside the server: its changes about every minute, a full snapshot daily (kept 30 days), and a last sync when the server stops.
   - Each speaker's last contact is recorded and served at `GET /api/internal/device/:deviceId/contact`.
